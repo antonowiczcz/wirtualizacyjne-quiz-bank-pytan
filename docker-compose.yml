@@ -4,6 +4,8 @@ services:
     env_file: .env
     volumes:
       - pgdata:/var/lib/postgresql/data
+    networks:
+      - quiz-network
 
   backend:
     build: ./backend
@@ -17,6 +19,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - quiz-network
 
   frontend:
     build: ./frontend
@@ -25,6 +29,13 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    networks:
+      - quiz-network
 
 volumes:
   pgdata:
+
+networks:
+  quiz-network:
+    driver: bridge
+
