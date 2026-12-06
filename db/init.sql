@@ -11,6 +11,14 @@ CREATE TABLE IF NOT EXISTS questions (
     category_id INTEGER REFERENCES categories(id)
 );
 
+CREATE TABLE IF NOT EXISTS question_history (
+    id SERIAL PRIMARY KEY,
+    question_id INTEGER REFERENCES questions(id),
+    action TEXT NOT NULL,
+    changed_by TEXT NOT NULL,
+    changed_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
 INSERT INTO categories (name) VALUES
 ('Geografia'),
 ('Matematyka'),
