@@ -186,4 +186,14 @@ Usunięcie pytania po ID.
 
 ---
 
+## 🧪 Uruchomienie testów
+
+Po uruchomieniu kontenerów (`docker compose up -d`) wszystkie testy automatyczne backendu (`pytest`) uruchomisz jedną komendą:
+
+```bash
+docker compose exec backend pytest
+```
+
+---
+
 <small>*Plik README został stworzony przy wsparciu sztucznej inteligencji.*</small>
