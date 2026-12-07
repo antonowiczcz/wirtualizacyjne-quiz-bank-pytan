@@ -107,6 +107,9 @@ elif widok == "Baza pytań":
     else:
         for a in archiwum:
             st.write(f"- {a['question']}")
+            if st.button("Przywróć", key=f"restore_{a['id']}"):
+                requests.post(f"{BACKEND}/questions/{a['id']}/restore")
+                st.rerun()
 
 
 # wykorzystano si do wygenerowania części kodu

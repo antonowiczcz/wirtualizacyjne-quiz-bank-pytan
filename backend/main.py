@@ -120,6 +120,23 @@ def get_archive():
     conn.close()
     return [{"id": row[0], "question": row[1], "options": row[2]} for row in rows]
 
+@app.post("/questions/{question_id}/restore")
+def restore_question(question_id: int, user: str = "anonim"):
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute(
+        "UPDATE questions SET is_archived = FALSE WHERE id = %s AND is_archived = TRUE RETURNING id",
+        (question_id,)
+    )
+    restored = cur.fetchone()
+    if not restored:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Nie ma takiego pytania w archiwum")
+    log_history(cur, question_id, "RESTORE", user)
+    conn.commit()
+    conn.close()
+    return {"restored_id": question_id, "archived": False}
+
 @app.get("/questions/{question_id}/history")
 def get_question_history(question_id: int):
     conn = get_db()
