@@ -41,7 +41,7 @@ def get_questions(category_id: int):
     if not cur.fetchone():
         conn.close()
         raise HTTPException(status_code=404, detail="Nie ma takiej kategorii")
-    cur.execute("SELECT id, question, options FROM questions WHERE category_id = %s", (category_id,))
+    cur.execute("SELECT id, question, options FROM questions WHERE category_id = %s AND is_archived = FALSE", (category_id,))
     rows = cur.fetchall()
     conn.close()
     return [{"id": row[0], "question": row[1], "options": row[2]} for row in rows]
@@ -54,7 +54,7 @@ def get_question(category_id: int):
     if not cur.fetchone():
         conn.close()
         raise HTTPException(status_code=404, detail="Nie ma takiej kategorii")
-    cur.execute("SELECT id, question, options FROM questions WHERE category_id = %s ORDER BY RANDOM() LIMIT 1", (category_id,))
+    cur.execute("SELECT id, question, options FROM questions WHERE category_id = %s AND is_archived = FALSE ORDER BY RANDOM() LIMIT 1", (category_id,))
     row = cur.fetchone()
     conn.close()
     if not row:
@@ -98,15 +98,27 @@ def add_question(q: QuestionIn, user: str = "anonim"):
 def delete_question(question_id: int, user: str = "anonim"):
     conn = get_db()
     cur = conn.cursor()
-    cur.execute("DELETE FROM questions WHERE id = %s RETURNING id", (question_id,))
-    deleted = cur.fetchone()
-    if not deleted:
+    cur.execute(
+        "UPDATE questions SET is_archived = TRUE WHERE id = %s AND is_archived = FALSE RETURNING id",
+        (question_id,)
+    )
+    archived = cur.fetchone()
+    if not archived:
         conn.close()
         raise HTTPException(status_code=404, detail="Nie ma takiego pytania")
-    log_history(cur, question_id, "DELETE", user)
+    log_history(cur, question_id, "ARCHIVE", user)
     conn.commit()
     conn.close()
-    return {"deleted_id": question_id}
+    return {"deleted_id": question_id, "archived": True}
+
+@app.get("/archive")
+def get_archive():
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("SELECT id, question, options FROM questions WHERE is_archived = TRUE")
+    rows = cur.fetchall()
+    conn.close()
+    return [{"id": row[0], "question": row[1], "options": row[2]} for row in rows]
 
 @app.get("/questions/{question_id}/history")
 def get_question_history(question_id: int):

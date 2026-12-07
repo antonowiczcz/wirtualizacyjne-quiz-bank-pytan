@@ -85,14 +85,28 @@ elif widok == "Baza pytań":
     for p in pytania:
         st.write(f"{nr}. {p['question']}")
         st.write(f"Odpowiedzi: {', '.join(p['options'])}")
-        if st.button("Historia zmian", key=f"hist_{p['id']}"):
-            historia = requests.get(f"{BACKEND}/questions/{p['id']}/history").json()
-            if not historia:
-                st.write("Brak historii zmian")
-            else:
-                for h in historia:
-                    st.write(f"{h['changed_at']} | {h['action']} | {h['changed_by']}")
+        col1, col2 = st.columns(2)
+        with col1:
+            if st.button("Historia zmian", key=f"hist_{p['id']}"):
+                historia = requests.get(f"{BACKEND}/questions/{p['id']}/history").json()
+                if not historia:
+                    st.write("Brak historii zmian")
+                else:
+                    for h in historia:
+                        st.write(f"{h['changed_at']} | {h['action']} | {h['changed_by']}")
+        with col2:
+            if st.button("Usuń (archiwum)", key=f"del_{p['id']}"):
+                requests.delete(f"{BACKEND}/questions/{p['id']}")
+                st.rerun()
         nr += 1
+
+    st.subheader("Archiwum")
+    archiwum = requests.get(f"{BACKEND}/archive").json()
+    if not archiwum:
+        st.write("Brak zarchiwizowanych pytań")
+    else:
+        for a in archiwum:
+            st.write(f"- {a['question']}")
 
 
 # wykorzystano si do wygenerowania części kodu

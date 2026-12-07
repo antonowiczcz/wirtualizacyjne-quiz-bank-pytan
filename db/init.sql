@@ -8,7 +8,8 @@ CREATE TABLE IF NOT EXISTS questions (
     question TEXT,
     options TEXT[],
     answer TEXT,
-    category_id INTEGER REFERENCES categories(id)
+    category_id INTEGER REFERENCES categories(id),
+    is_archived BOOLEAN NOT NULL DEFAULT FALSE
 );
 
 CREATE TABLE IF NOT EXISTS question_history (
