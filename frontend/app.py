@@ -85,6 +85,13 @@ elif widok == "Baza pytań":
     for p in pytania:
         st.write(f"{nr}. {p['question']}")
         st.write(f"Odpowiedzi: {', '.join(p['options'])}")
+        if st.button("Historia zmian", key=f"hist_{p['id']}"):
+            historia = requests.get(f"{BACKEND}/questions/{p['id']}/history").json()
+            if not historia:
+                st.write("Brak historii zmian")
+            else:
+                for h in historia:
+                    st.write(f"{h['changed_at']} | {h['action']} | {h['changed_by']}")
         nr += 1
 
 
