@@ -81,6 +81,14 @@ elif widok == "Baza pytań":
     
     st.write(f"Liczba pytań w kategorii {wybrana}: {len(pytania)}")
     
+    def pokaz_historie(question_id):
+        historia = requests.get(f"{BACKEND}/questions/{question_id}/history").json()
+        if not historia:
+            st.write("Brak historii zmian")
+        else:
+            for h in historia:
+                st.write(f"{h['changed_at']} | {h['action']} | {h['changed_by']}")
+
     nr = 1
     for p in pytania:
         st.write(f"{nr}. {p['question']}")
@@ -88,12 +96,7 @@ elif widok == "Baza pytań":
         col1, col2 = st.columns(2)
         with col1:
             if st.button("Historia zmian", key=f"hist_{p['id']}"):
-                historia = requests.get(f"{BACKEND}/questions/{p['id']}/history").json()
-                if not historia:
-                    st.write("Brak historii zmian")
-                else:
-                    for h in historia:
-                        st.write(f"{h['changed_at']} | {h['action']} | {h['changed_by']}")
+                pokaz_historie(p["id"])
         with col2:
             if st.button("Usuń (archiwum)", key=f"del_{p['id']}"):
                 requests.delete(f"{BACKEND}/questions/{p['id']}")
@@ -107,9 +110,14 @@ elif widok == "Baza pytań":
     else:
         for a in archiwum:
             st.write(f"- {a['question']}")
-            if st.button("Przywróć", key=f"restore_{a['id']}"):
-                requests.post(f"{BACKEND}/questions/{a['id']}/restore")
-                st.rerun()
+            col1, col2 = st.columns(2)
+            with col1:
+                if st.button("Historia zmian", key=f"hist_arch_{a['id']}"):
+                    pokaz_historie(a["id"])
+            with col2:
+                if st.button("Przywróć", key=f"restore_{a['id']}"):
+                    requests.post(f"{BACKEND}/questions/{a['id']}/restore")
+                    st.rerun()
 
 
 # wykorzystano si do wygenerowania części kodu
