@@ -99,3 +99,19 @@ def test_delete_and_restore_and_archive_and_errors():
 def test_get_history_404():
     res_404 = client.get("/questions/99999/history")
     assert res_404.status_code == 404
+
+
+def test_history_client_change():
+    created = client.post("/questions?user=klient", json={
+        "question": "Test historii?",
+        "options": ["A", "B"],
+        "answer": "A",
+        "category_id": 1
+    })
+    assert created.status_code == 201
+    qid = created.json()["id"]
+
+    history = client.get(f"/questions/{qid}/history")
+    assert history.status_code == 200
+    assert history.json()[0]["action"] == "CREATE"
+    assert history.json()[0]["changed_by"] == "klient"
