@@ -8,6 +8,12 @@ app = FastAPI()
 def get_db():
     return psycopg2.connect(os.getenv("DATABASE_URL"))
 
+def log_history(cur, question_id: int, action: str, changed_by: str):
+    cur.execute(
+        "INSERT INTO question_history (question_id, action, changed_by) VALUES (%s, %s, %s)",
+        (question_id, action, changed_by)
+    )
+
 class QuestionIn(BaseModel):
     question: str
     options: list[str]
@@ -67,7 +73,7 @@ def check_answer(question_id: int, answer: str):
     return {"correct": row[0] == answer}
 
 @app.post("/questions", status_code=201)
-def add_question(q: QuestionIn):
+def add_question(q: QuestionIn, user: str = "anonim"):
     if not q.question.strip() or not q.answer.strip():
         raise HTTPException(status_code=400, detail="Pytanie i odpowiedź nie mogą być puste")
     if len(q.options) < 2:
@@ -83,18 +89,46 @@ def add_question(q: QuestionIn):
         (q.question, q.options, q.answer, q.category_id)
     )
     new_id = cur.fetchone()[0]
+    log_history(cur, new_id, "CREATE", user)
     conn.commit()
     conn.close()
     return {"id": new_id, "question": q.question, "options": q.options, "answer": q.answer, "category_id": q.category_id}
 
 @app.delete("/questions/{question_id}")
-def delete_question(question_id: int):
+def delete_question(question_id: int, user: str = "anonim"):
     conn = get_db()
     cur = conn.cursor()
     cur.execute("DELETE FROM questions WHERE id = %s RETURNING id", (question_id,))
     deleted = cur.fetchone()
+    if not deleted:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Nie ma takiego pytania")
+    log_history(cur, question_id, "DELETE", user)
     conn.commit()
     conn.close()
-    if not deleted:
-        raise HTTPException(status_code=404, detail="Nie ma takiego pytania")
     return {"deleted_id": question_id}
+
+@app.get("/questions/{question_id}/history")
+def get_question_history(question_id: int):
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("SELECT id FROM questions WHERE id = %s", (question_id,))
+    if not cur.fetchone():
+        conn.close()
+        raise HTTPException(status_code=404, detail="Nie ma takiego pytania")
+    cur.execute(
+        "SELECT id, question_id, action, changed_by, changed_at FROM question_history WHERE question_id = %s ORDER BY changed_at DESC",
+        (question_id,)
+    )
+    rows = cur.fetchall()
+    conn.close()
+    return [
+        {
+            "id": r[0],
+            "question_id": r[1],
+            "action": r[2],
+            "changed_by": r[3],
+            "changed_at": r[4].isoformat()
+        }
+        for r in rows
+    ]
