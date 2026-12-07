@@ -1,9 +1,12 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 import psycopg2
+import redis
+import json
 import os
 
 app = FastAPI()
+cache = redis.Redis.from_url(os.getenv("REDIS_URL", "redis://redis:6379/0"), decode_responses=True)
 
 def get_db():
     return psycopg2.connect(os.getenv("DATABASE_URL"))
@@ -26,15 +29,23 @@ def health():
 
 @app.get("/categories")
 def get_categories():
+    cached = cache.get("categories")
+    if cached:
+        return json.loads(cached)
     conn = get_db()
     cur = conn.cursor()
     cur.execute("SELECT id, name FROM categories")
     rows = cur.fetchall()
     conn.close()
-    return [{"id": row[0], "name": row[1]} for row in rows]
+    data = [{"id": row[0], "name": row[1]} for row in rows]
+    cache.set("categories", json.dumps(data), ex=60)
+    return data
 
 @app.get("/questions/{category_id}")
 def get_questions(category_id: int):
+    cached = cache.get(f"questions:{category_id}")
+    if cached:
+        return json.loads(cached)
     conn = get_db()
     cur = conn.cursor()
     cur.execute("SELECT id FROM categories WHERE id = %s", (category_id,))
@@ -44,7 +55,9 @@ def get_questions(category_id: int):
     cur.execute("SELECT id, question, options FROM questions WHERE category_id = %s AND is_archived = FALSE", (category_id,))
     rows = cur.fetchall()
     conn.close()
-    return [{"id": row[0], "question": row[1], "options": row[2]} for row in rows]
+    data = [{"id": row[0], "question": row[1], "options": row[2]} for row in rows]
+    cache.set(f"questions:{category_id}", json.dumps(data), ex=60)
+    return data
 
 @app.get("/question/{category_id}")
 def get_question(category_id: int):
@@ -92,6 +105,7 @@ def add_question(q: QuestionIn, user: str = "anonim"):
     log_history(cur, new_id, "CREATE", user)
     conn.commit()
     conn.close()
+    cache.delete(f"questions:{q.category_id}")
     return {"id": new_id, "question": q.question, "options": q.options, "answer": q.answer, "category_id": q.category_id}
 
 @app.delete("/questions/{question_id}")
@@ -99,7 +113,7 @@ def delete_question(question_id: int, user: str = "anonim"):
     conn = get_db()
     cur = conn.cursor()
     cur.execute(
-        "UPDATE questions SET is_archived = TRUE WHERE id = %s AND is_archived = FALSE RETURNING id",
+        "UPDATE questions SET is_archived = TRUE WHERE id = %s AND is_archived = FALSE RETURNING category_id",
         (question_id,)
     )
     archived = cur.fetchone()
@@ -109,6 +123,7 @@ def delete_question(question_id: int, user: str = "anonim"):
     log_history(cur, question_id, "ARCHIVE", user)
     conn.commit()
     conn.close()
+    cache.delete(f"questions:{archived[0]}")
     return {"deleted_id": question_id, "archived": True}
 
 @app.get("/archive")
@@ -125,7 +140,7 @@ def restore_question(question_id: int, user: str = "anonim"):
     conn = get_db()
     cur = conn.cursor()
     cur.execute(
-        "UPDATE questions SET is_archived = FALSE WHERE id = %s AND is_archived = TRUE RETURNING id",
+        "UPDATE questions SET is_archived = FALSE WHERE id = %s AND is_archived = TRUE RETURNING category_id",
         (question_id,)
     )
     restored = cur.fetchone()
@@ -135,6 +150,7 @@ def restore_question(question_id: int, user: str = "anonim"):
     log_history(cur, question_id, "RESTORE", user)
     conn.commit()
     conn.close()
+    cache.delete(f"questions:{restored[0]}")
     return {"restored_id": question_id, "archived": False}
 
 @app.get("/questions/{question_id}/history")
