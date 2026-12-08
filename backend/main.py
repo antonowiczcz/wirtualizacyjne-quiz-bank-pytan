@@ -29,6 +29,7 @@ class QuestionIn(BaseModel):
 def health():
     return {"status": "ok"}
 
+
 @app.get("/categories")
 def get_categories():
     cached = cache.get("categories")
@@ -123,6 +124,11 @@ def delete_question(question_id: int, user: str = "anonim"):
         conn.close()
         raise HTTPException(status_code=404, detail="Nie ma takiego pytania")
     log_history(cur, question_id, "ARCHIVE", user)
+    cur.execute(
+        "SELECT COUNT(*) FROM question_history WHERE action = 'ARCHIVE' AND changed_at > NOW() - INTERVAL '1 minute'"
+    )
+    if cur.fetchone()[0] >= 3:
+        cur.execute("INSERT INTO alerts (message) VALUES (%s)", ("Wykryto masowe usuwanie pytań!",))
     conn.commit()
     conn.close()
     cache.delete(f"questions:{archived[0]}")
@@ -154,6 +160,15 @@ def restore_question(question_id: int, user: str = "anonim"):
     conn.close()
     cache.delete(f"questions:{restored[0]}")
     return {"restored_id": question_id, "archived": False}
+
+@app.get("/alerts")
+def get_alerts():
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("SELECT id, message, created_at FROM alerts ORDER BY created_at DESC")
+    rows = cur.fetchall()
+    conn.close()
+    return [{"id": r[0], "message": r[1], "created_at": r[2].isoformat()} for r in rows]
 
 @app.get("/questions/{question_id}/history")
 def get_question_history(question_id: int):

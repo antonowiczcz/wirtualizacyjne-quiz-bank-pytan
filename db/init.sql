@@ -20,6 +20,12 @@ CREATE TABLE IF NOT EXISTS question_history (
     changed_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS alerts (
+    id SERIAL PRIMARY KEY,
+    message TEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
 INSERT INTO categories (name) VALUES
 ('Geografia'),
 ('Matematyka'),

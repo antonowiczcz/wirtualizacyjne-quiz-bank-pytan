@@ -119,5 +119,14 @@ elif widok == "Baza pytań":
                     requests.post(f"{BACKEND}/questions/{a['id']}/restore")
                     st.rerun()
 
+    st.subheader("Alerty")
+    resp_alerts = requests.get(f"{BACKEND}/alerts")
+    alerts = resp_alerts.json() if resp_alerts.status_code == 200 else []
+    if not alerts:
+        st.write("Brak alertów")
+    else:
+        for al in alerts:
+            st.warning(f"{al['created_at']} — {al['message']}")
+
 
 # wykorzystano si do wygenerowania części kodu
