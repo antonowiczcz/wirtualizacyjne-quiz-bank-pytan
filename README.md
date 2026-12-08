@@ -12,12 +12,14 @@ Politechnika Poznańska, Cyberbezpieczeństwo 3 semestr
 ## 🚀 Uruchomienie projektu
 
 ### 1. Zmienne środowiskowe (.env)
-W celu nadpisania domyślnej konfiguracji bazy danych należy utworzyć plik `.env` w katalogu głównym projektu (w przeciwnym razie użyte zostaną wartości domyślne z `docker-compose.yml`):
+W celu nadpisania domyślnej konfiguracji bazy danych, Redisa lub Grafany należy utworzyć plik `.env` w katalogu głównym projektu (w przeciwnym razie użyte zostaną wartości domyślne z `docker-compose.yml`):
 ```env
 POSTGRES_USER=postgres
 POSTGRES_PASSWORD=secretpassword
 POSTGRES_DB=mydb
 DATABASE_URL=postgresql://postgres:secretpassword@db:5432/mydb
+REDIS_URL=redis://redis:6379/0
+GRAFANA_PASSWORD=grafana_haslo
 ```
 
 ### 2. Start aplikacji
@@ -29,6 +31,9 @@ docker compose up --build
 ### 3. Dostęp w przeglądarce
 * **Frontend (Streamlit):** http://localhost:8501
 * **Dokumentacja API (Swagger):** http://localhost:8000/docs
+* **Metryki backendu (Prometheus format):** http://localhost:8000/metrics
+* **Prometheus:** http://localhost:9090
+* **Grafana:** http://localhost:3000 (login `admin`, hasło z `GRAFANA_PASSWORD` lub domyślnie `admin`, dashboard: *Quiz API Dashboard*)
 
 ### 4. Zatrzymanie
 ```bash
@@ -43,14 +48,17 @@ docker compose down -v
 
 ## 🏗️ Architektura projektu
 
-Aplikacja składa się z **3 kontenerów** połączonych wspólną siecią bridge `quiz-network`:
+Aplikacja składa się z **6 kontenerów** połączonych wspólną siecią bridge `quiz-network`:
 
 1. **db** - baza danych PostgreSQL 15 (`postgres:15-alpine`), inicjalizowana skryptem `db/init.sql`, z trwałym wolumenem `pgdata`. Zawiera 3 tabele:
    * `categories` - kategorie pytań,
    * `questions` - pytania quizowe (z kolumną `is_archived` do miękkiego usuwania),
    * `question_history` - historia zmian pytań (`CREATE`, `ARCHIVE`, `RESTORE`).
-2. **backend** - REST API w FastAPI (port `8000`), łączące się z bazą pod adresem `db:5432`. Posiada `healthcheck` na endpoincie `/health`.
-3. **frontend** - aplikacja webowa w Streamlit (port `8501`), uruchamiana dopiero po przejściu `healthcheck` backendu (`condition: service_healthy`). Łączy się z API pod adresem `http://backend:8000` i udostępnia dwa widoki: **Quiz** oraz **Baza pytań** (z podglądem historii zmian, archiwizacją i przywracaniem pytań).
+2. **redis** - pamięć podręczna (`redis:8-alpine`) używana przez backend jako cache (TTL 60 s) dla list kategorii i pytań.
+3. **backend** - REST API w FastAPI (port `8000`), łączące się z bazą pod adresem `db:5432` oraz z Redisem pod `redis:6379`. Posiada `healthcheck` na endpoincie `/health` oraz wystawia metryki pod `/metrics`.
+4. **frontend** - aplikacja webowa w Streamlit (port `8501`), uruchamiana dopiero po przejściu `healthcheck` backendu (`condition: service_healthy`). Łączy się z API pod adresem `http://backend:8000` i udostępnia dwa widoki: **Quiz** oraz **Baza pytań** (z podglądem historii zmian, archiwizacją i przywracaniem pytań).
+5. **prometheus** - zbiera metryki z `backend:8000/metrics` co 5 sekund (`monitoring/prometheus.yml`, port ograniczony do `127.0.0.1:9090`).
+6. **grafana** - wizualizacja metryk z Prometheusa (`monitoring/grafana/provisioning`, port ograniczony do `127.0.0.1:3000`), automatycznie ładująca źródło danych oraz dashboard *Quiz API Dashboard* z 2 panelami.
 
 ---
 
@@ -67,6 +75,11 @@ Sprawdzenie czy serwer backendu działa.
 ```json
 { "status": "ok" }
 ```
+
+---
+
+### `GET /metrics`
+Metryki HTTP backendu w formacie Prometheusa (wystawione przez `prometheus-fastapi-instrumentator`).
 
 ---
 
@@ -263,7 +276,7 @@ Pobranie historii zmian dla wybranego pytania (posortowanej od najnowszej).
 
 Testy automatyczne API znajdują się w pliku `backend/test_main.py` i wykorzystują `pytest` oraz `FastAPI TestClient` (sprawdzają wszystkie endpointy, walidację błędów `400`/`404`, archiwizację, przywracanie oraz historię zmian).
 
-Po uruchomieniu kontenerów (`docker compose up -d`, wymagany jest działający kontener `db`) wszystkie testy można uruchomić komendą:
+Po uruchomieniu kontenerów (`docker compose up -d`, wymagane są działające kontenery `db` i `redis`) wszystkie testy można uruchomić komendą:
 
 ```bash
 docker compose exec backend pytest
