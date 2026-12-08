@@ -4,3 +4,4 @@ psycopg2-binary
 pytest
 httpx2
 redis
+prometheus-fastapi-instrumentator

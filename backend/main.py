@@ -1,11 +1,13 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
+from prometheus_fastapi_instrumentator import Instrumentator
 import psycopg2
 import redis
 import json
 import os
 
 app = FastAPI()
+Instrumentator().instrument(app).expose(app)
 cache = redis.Redis.from_url(os.getenv("REDIS_URL", "redis://redis:6379/0"), decode_responses=True)
 
 def get_db():
