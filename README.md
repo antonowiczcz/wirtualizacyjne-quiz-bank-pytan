@@ -290,3 +290,21 @@ W projekcie wykorzystano pomoc narzędzi sztucznej inteligencji do:
 * wygenerowania części pytań startowych w pliku `db/init.sql`,
 * wsparcia przy tworzeniu wybranych fragmentów kodu w `frontend/app.py` oraz `backend/main.py`,
 * przygotowania i aktualizacji dokumentacji `README.md`.
+
+
+---
+
+## ⚖️ Skalowanie backendu (nginx + `--scale`)
+
+Uruchomienie 3 instancji backendu za reverse proxy `nginx`:
+
+```bash
+docker compose up --build --scale backend=3 -d
+```
+
+Prosty test obciążeniowy (PowerShell) i podgląd rozkładu ruchu w logach:
+
+```powershell
+1..30 | ForEach-Object { Invoke-RestMethod http://localhost:8000/health | Out-Null }
+docker compose logs backend --tail 30
+```
